@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intelligent Travel Planner</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .icon { display: inline-block; margin-right: 0.25rem; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50">
+    <div id="app" class="min-h-screen p-6">
+        <div class="max-w-6xl mx-auto">
+            <!-- Header -->
+            <div class="text-center mb-8">
+                <div class="flex items-center justify-center gap-3 mb-3">
+                    <i class="fas fa-plane w-10 h-10 text-indigo-600"></i>
+                    <h1 class="text-4xl font-bold text-gray-800">Intelligent Travel Planner</h1>
+                </div>
+                <p class="text-gray-600">AI-powered itineraries with smart budget optimization</p>
+            </div>
+
+            <!-- Input Form -->
+            <div class="bg-white rounded-2xl shadow-xl p-8 mb-6">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-800">Plan Your Trip</h2>
+                
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-map-pin icon"></i>
+                            Destination
+                        </label>
+                        <input
+                            type="text"
+                            id="destination"
+                            placeholder="e.g., Paris, Tokyo, New York"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-calendar icon"></i>
+                            Number of Days
+                        </label>
+                        <input
+                            type="number"
+                            id="days"
+                            value="3"
+                            min="1"
+                            max="30"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-dollar-sign icon"></i>
+                            Total Budget (USD)
+                        </label>
+                        <input
+                            type="number"
+                            id="budget"
+                            value="1000"
+                            min="100"
+                            step="100"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-sparkles icon"></i>
+                            Travel Style
+                        </label>
+                        <select
+                            id="travelStyle"
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                        >
+                            <option value="budget">Budget</option>
+                            <option value="moderate" selected>Moderate</option>
+                            <option value="luxury">Luxury</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-3">
+                        <i class="fas fa-heart icon"></i>
+                        Interests
+                    </label>
+                    <div id="interestsContainer" class="flex flex-wrap gap-2">
+                        <!-- Interests buttons will be generated here -->
+                    </div>
+                </div>
+
+                <button
+                    id="generateBtn"
+                    onclick="generateItinerary()"
+                    class="w-full mt-8 bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-4 rounded-lg font-semibold text-lg hover:from-indigo-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl"
+                >
+                    Generate Itinerary
+                </button>
+            </div>
+
+            <!-- Results Container -->
+            <div id="resultsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        // State management
+        let appState = {
+            destination: '',
+            days: 3,
+            budget: 1000,
+            travelStyle: 'moderate',
+            interests: [],
+            itinerary: null,
+            alternatives: []
+        };
+
+        const interestOptions = ['Culture', 'Food', 'Adventure', 'Nature', 'Shopping', 'Nightlife'];
+        const travelStyles = {
+            budget: { multiplier: 0.6, label: 'Budget' },
+            moderate: { multiplier: 1.0, label: 'Moderate' },
+            luxury: { multiplier: 1.8, label: 'Luxury' }
+        };
+
+        // Initialize
+        function init() {
+            renderInterestButtons();
+            setupEventListeners();
+        }
+
+        function setupEventListeners() {
+            document.getElementById('destination').addEventListener('change', (e) => {
+                appState.destination = e.target.value;
+            });
+            document.getElementById('days').addEventListener('change', (e) => {
+                appState.days = parseInt(e.target.value);
+            });
+            document.getElementById('budget').addEventListener('change', (e) => {
+                appState.budget = parseFloat(e.target.value);
+            });
+            document.getElementById('travelStyle').addEventListener('change', (e) => {
+                appState.travelStyle = e.target.value;
+            });
+        }
+
+        function renderInterestButtons() {
+            const container = document.getElementById('interestsContainer');
+            container.innerHTML = interestOptions.map(interest => `
+                <button
+                    type="button"
+                    onclick="toggleInterest('${interest}')"
+                    class="px-4 py-2 rounded-full text-sm font-medium transition-all bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    id="interest-${interest}"
+                >
+                    ${interest}
+                </button>
+            `).join('');
+        }
+
+        function toggleInterest(interest) {
+            const index = appState.interests.indexOf(interest);
+            if (index > -1) {
+                appState.interests.splice(index, 1);
+            } else {
+                appState.interests.push(interest);
+            }
+            updateInterestButtonStyles();
+        }
+
+        function updateInterestButtonStyles() {
+            interestOptions.forEach(interest => {
+                const btn = document.getElementById(`interest-${interest}`);
+                if (appState.interests.includes(interest)) {
+                    btn.className = 'px-4 py-2 rounded-full text-sm font-medium transition-all bg-indigo-600 text-white shadow-md';
+                } else {
+                    btn.className = 'px-4 py-2 rounded-full text-sm font-medium transition-all bg-gray-100 text-gray-700 hover:bg-gray-200';
+                }
+            });
+        }
+
+        function calculateBudgetBreakdown(totalBudget, days, style) {
+            const styleMultiplier = travelStyles[style].multiplier;
+            const baseDaily = totalBudget / days;
+            
+            return {
+                accommodation: Math.round(baseDaily * 0.40 * styleMultiplier),
+                food: Math.round(baseDaily * 0.30 * styleMultiplier),
+                activities: Math.round(baseDaily * 0.20 * styleMultiplier),
+                transport: Math.round(baseDaily * 0.10 * styleMultiplier)
+            };
+        }
+
+        function generateActivity(day, interests, style) {
+            const activities = {
+                Culture: ['Visit local museums', 'Explore historical sites', 'Walking tour of old town', 'Art gallery visit'],
+                Food: ['Food market tour', 'Cooking class', 'Restaurant hopping', 'Street food experience'],
+                Adventure: ['Hiking trail', 'Water sports', 'Zip-lining', 'Rock climbing'],
+                Nature: ['Botanical garden visit', 'Beach day', 'Nature park', 'Scenic viewpoint'],
+                Shopping: ['Local markets', 'Souvenir shopping', 'Artisan workshops', 'Shopping district'],
+                Nightlife: ['Evening river cruise', 'Sunset viewing', 'Local music venue', 'Night market']
+            };
+
+            const selectedInterests = interests.length > 0 ? interests : ['Culture', 'Food'];
+            const randomInterest = selectedInterests[Math.floor(Math.random() * selectedInterests.length)];
+            const activityList = activities[randomInterest];
+            
+            return activityList[day % activityList.length];
+        }
+
+        function validateConstraints(budget, days, style) {
+            const constraints = {
+                isValid: true,
+                warnings: [],
+                adjustedBudget: budget
+            };
+
+            const minDailyBudget = style === 'budget' ? 50 : style === 'moderate' ? 100 : 200;
+            const dailyBudget = budget / days;
+
+            if (dailyBudget < minDailyBudget) {
+                constraints.isValid = false;
+                constraints.warnings.push(
+                    `Daily budget ($${dailyBudget.toFixed(2)}) is below recommended minimum ($${minDailyBudget}) for ${style} travel.`
+                );
+                constraints.adjustedBudget = minDailyBudget * days;
+            }
+
+            if (days > 14 && budget < 2000) {
+                constraints.warnings.push('Extended trips may require additional budget for sustainability.');
+            }
+
+            return constraints;
+        }
+
+        async function generateItinerary() {
+            const btn = document.getElementById('generateBtn');
+            
+            if (!appState.destination) {
+                alert('Please enter a destination');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Generating Your Perfect Trip...';
+
+            try {
+                // Call the backend API
+                const response = await fetch('http://localhost:8000/api/plan', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        destination: appState.destination,
+                        days: appState.days,
+                        budget: appState.budget,
+                        travel_style: appState.travelStyle,
+                        interests: appState.interests
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                // Map API response to app state format
+                appState.itinerary = {
+                    destination: data.itinerary.destination,
+                    totalDays: data.itinerary.total_days,
+                    totalBudget: data.itinerary.total_budget,
+                    style: data.itinerary.travel_style,
+                    validation: data.validation,
+                    dailyBreakdown: data.itinerary.daily_breakdown,
+                    schedule: data.itinerary.schedule.map(day => ({
+                        day: day.day,
+                        morning: day.morning,
+                        afternoon: day.afternoon,
+                        evening: day.evening,
+                        accommodation: day.accommodation,
+                        dailyCost: day.daily_cost || Object.values(data.itinerary.daily_breakdown).reduce((a, b) => a + b, 0),
+                        notes: day.notes || ''
+                    }))
+                };
+
+                appState.alternatives = data.alternatives.map(alt => ({
+                    name: alt.name,
+                    savings: alt.savings,
+                    budget: alt.budget,
+                    days: alt.days,
+                    changes: alt.changes,
+                    dailyBreakdown: alt.daily_breakdown
+                }));
+
+                renderResults();
+            } catch (error) {
+                console.error('Error generating itinerary:', error);
+                alert('Failed to generate itinerary. Please make sure the backend server is running on http://localhost:8000\n\nError: ' + error.message);
+                
+                // Fallback to local generation if API fails
+                const validation = validateConstraints(appState.budget, appState.days, appState.travelStyle);
+                const dailyBreakdown = calculateBudgetBreakdown(appState.budget, appState.days, appState.travelStyle);
+                
+                appState.itinerary = {
+                    destination: appState.destination,
+                    totalDays: appState.days,
+                    totalBudget: appState.budget,
+                    style: appState.travelStyle,
+                    validation,
+                    dailyBreakdown,
+                    schedule: Array.from({ length: appState.days }, (_, i) => ({
+                        day: i + 1,
+                        morning: generateActivity(i * 3, appState.interests, appState.travelStyle),
+                        afternoon: generateActivity(i * 3 + 1, appState.interests, appState.travelStyle),
+                        evening: generateActivity(i * 3 + 2, appState.interests, appState.travelStyle),
+                        accommodation: `Hotel / Airbnb (${appState.travelStyle})`,
+                        dailyCost: Object.values(dailyBreakdown).reduce((a, b) => a + b, 0)
+                    }))
+                };
+
+                generateAlternatives();
+                renderResults();
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Generate Itinerary';
+            }
+        }
+
+        function generateAlternatives() {
+            const alts = [];
+            const basePlan = appState.itinerary;
+            
+            // Budget alternative
+            if (basePlan.style !== 'budget') {
+                const budgetBreakdown = calculateBudgetBreakdown(
+                    basePlan.totalBudget * 0.7,
+                    basePlan.totalDays,
+                    'budget'
+                );
+                alts.push({
+                    name: 'Budget-Friendly',
+                    savings: Math.round(basePlan.totalBudget * 0.3),
+                    budget: Math.round(basePlan.totalBudget * 0.7),
+                    changes: [
+                        'Hostels or budget hotels',
+                        'Street food and local eateries',
+                        'Free walking tours',
+                        'Public transportation'
+                    ],
+                    dailyBreakdown: budgetBreakdown
+                });
+            }
+
+            // Shorter trip alternative
+            if (basePlan.totalDays > 3) {
+                const shorterDays = Math.ceil(basePlan.totalDays * 0.6);
+                const shorterBudget = Math.round(basePlan.totalBudget * 0.65);
+                const shorterBreakdown = calculateBudgetBreakdown(
+                    shorterBudget,
+                    shorterDays,
+                    basePlan.style
+                );
+                alts.push({
+                    name: 'Weekend Getaway',
+                    savings: Math.round(basePlan.totalBudget - shorterBudget),
+                    budget: shorterBudget,
+                    days: shorterDays,
+                    changes: [
+                        `Reduced to ${shorterDays} days`,
+                        'Focus on must-see attractions',
+                        'Optimized itinerary',
+                        'Same travel style'
+                    ],
+                    dailyBreakdown: shorterBreakdown
+                });
+            }
+
+            // Off-season alternative
+            const offseasonBreakdown = calculateBudgetBreakdown(
+                basePlan.totalBudget * 0.75,
+                basePlan.totalDays,
+                basePlan.style
+            );
+            alts.push({
+                name: 'Off-Season Travel',
+                savings: Math.round(basePlan.totalBudget * 0.25),
+                budget: Math.round(basePlan.totalBudget * 0.75),
+                changes: [
+                    'Travel during off-peak season',
+                    'Lower accommodation rates',
+                    'Fewer crowds',
+                    'Same quality experience'
+                ],
+                dailyBreakdown: offseasonBreakdown
+            });
+
+            appState.alternatives = alts;
+        }
+
+        function renderResults() {
+            const container = document.getElementById('resultsContainer');
+            const itinerary = appState.itinerary;
+
+            let html = '';
+
+            // Validation warnings
+            if (itinerary.validation.warnings.length > 0) {
+                html += `
+                    <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-lg mb-6">
+                        <div class="flex items-start">
+                            <i class="fas fa-exclamation-circle w-5 h-5 text-yellow-600 mt-0.5 mr-3"></i>
+                            <div>
+                                <h3 class="font-semibold text-yellow-800 mb-2">Budget Constraints</h3>
+                                ${itinerary.validation.warnings.map(w => `<p class="text-yellow-700 text-sm">${w}</p>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Main itinerary
+            html += `
+                <div class="bg-white rounded-2xl shadow-xl p-8 mb-6">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-800 mb-2">${itinerary.destination} Itinerary</h2>
+                            <p class="text-gray-600">${itinerary.totalDays} days • $${itinerary.totalBudget} budget • ${travelStyles[itinerary.style].label} style</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="exportToJSON()" class="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                                <i class="fas fa-download"></i>
+                                JSON
+                            </button>
+                            <button onclick="exportToMarkdown()" class="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+                                <i class="fas fa-download"></i>
+                                Markdown
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Budget Breakdown -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                        ${Object.entries(itinerary.dailyBreakdown).map(([category, amount]) => {
+                            const iconClass = {
+                                accommodation: 'fa-hotel',
+                                food: 'fa-utensils',
+                                activities: 'fa-heart',
+                                transport: 'fa-plane'
+                            }[category] || 'fa-star';
+                            return `
+                                <div class="bg-gradient-to-br from-indigo-50 to-purple-50 p-4 rounded-xl">
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <i class="fas ${iconClass} w-5 h-5 text-indigo-600"></i>
+                                        <span class="text-sm font-medium text-gray-700 capitalize">${category}</span>
+                                    </div>
+                                    <p class="text-2xl font-bold text-gray-800">$${amount}</p>
+                                    <p class="text-xs text-gray-500">per day</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Day-by-Day Schedule -->
+                    <div class="space-y-4">
+                        <h3 class="text-xl font-semibold text-gray-800 mb-4">Day-by-Day Schedule</h3>
+                        ${itinerary.schedule.map(day => `
+                            <div class="border border-gray-200 rounded-xl p-6 hover:shadow-md transition-shadow">
+                                <div class="flex justify-between items-center mb-4">
+                                    <h4 class="text-lg font-semibold text-indigo-600">Day ${day.day}</h4>
+                                    <span class="text-sm text-gray-500">Daily cost: $${day.dailyCost}</span>
+                                </div>
+                                <div class="grid md:grid-cols-3 gap-4">
+                                    <div>
+                                        <p class="text-xs font-semibold text-gray-500 mb-1">MORNING</p>
+                                        <p class="text-gray-800">${day.morning}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-semibold text-gray-500 mb-1">AFTERNOON</p>
+                                        <p class="text-gray-800">${day.afternoon}</p>
+                                    </div>
+                                    <div>
+                                        <p class="text-xs font-semibold text-gray-500 mb-1">EVENING</p>
+                                        <p class="text-gray-800">${day.evening}</p>
+                                    </div>
+                                </div>
+                                <div class="mt-4 pt-4 border-t border-gray-100">
+                                    <p class="text-sm text-gray-600">
+                                        <i class="fas fa-hotel mr-1"></i>
+                                        ${day.accommodation}
+                                    </p>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            // Alternative plans
+            if (appState.alternatives.length > 0) {
+                html += `
+                    <div class="bg-white rounded-2xl shadow-xl p-8">
+                        <h3 class="text-2xl font-semibold text-gray-800 mb-6">Alternative Plans</h3>
+                        <div class="grid md:grid-cols-3 gap-6">
+                            ${appState.alternatives.map((alt, idx) => `
+                                <div class="border-2 border-indigo-100 rounded-xl p-6 hover:border-indigo-300 transition-colors">
+                                    <h4 class="text-xl font-semibold text-indigo-600 mb-3">${alt.name}</h4>
+                                    <div class="bg-green-50 rounded-lg p-3 mb-4">
+                                        <p class="text-2xl font-bold text-green-600">Save $${alt.savings}</p>
+                                        <p class="text-sm text-gray-600">New budget: $${alt.budget}</p>
+                                        ${alt.days ? `<p class="text-sm text-gray-600">${alt.days} days</p>` : ''}
+                                    </div>
+                                    <ul class="space-y-2">
+                                        ${alt.changes.map(change => `
+                                            <li class="text-sm text-gray-700 flex items-start">
+                                                <span class="text-indigo-600 mr-2">•</span>
+                                                ${change}
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function exportToJSON() {
+            const dataStr = JSON.stringify(appState.itinerary, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${appState.destination.replace(/\s+/g, '_')}_itinerary.json`;
+            link.click();
+        }
+
+        function exportToMarkdown() {
+            const itinerary = appState.itinerary;
+            let md = `# ${itinerary.destination} Travel Itinerary\n\n`;
+            md += `**Duration:** ${itinerary.totalDays} days\n`;
+            md += `**Budget:** $${itinerary.totalBudget}\n`;
+            md += `**Style:** ${itinerary.style}\n\n`;
+            
+            md += `## Daily Budget Breakdown\n\n`;
+            md += `| Category | Amount |\n|----------|--------|\n`;
+            Object.entries(itinerary.dailyBreakdown).forEach(([key, value]) => {
+                md += `| ${key.charAt(0).toUpperCase() + key.slice(1)} | $${value} |\n`;
+            });
+            
+            md += `\n## Day-by-Day Itinerary\n\n`;
+            itinerary.schedule.forEach(day => {
+                md += `### Day ${day.day}\n\n`;
+                md += `- **Morning:** ${day.morning}\n`;
+                md += `- **Afternoon:** ${day.afternoon}\n`;
+                md += `- **Evening:** ${day.evening}\n`;
+                md += `- **Accommodation:** ${day.accommodation}\n`;
+                md += `- **Daily Cost:** $${day.dailyCost}\n\n`;
+            });
+
+            const dataBlob = new Blob([md], { type: 'text/markdown' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${appState.destination.replace(/\s+/g, '_')}_itinerary.md`;
+            link.click();
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
